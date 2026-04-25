@@ -364,6 +364,42 @@ body::before {
 .pc3 { --pcol: #c060c0; }
 .pip { width:10px; height:10px; border-radius:50%; background:var(--pcol); flex-shrink:0; }
 .pcard .goal-fill { background:linear-gradient(90deg, rgba(0,0,0,.2), var(--pcol,var(--blue))); }
+
+.pretty-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.pretty-check input[type="checkbox"] {
+  display: none;
+}
+.pretty-box {
+  width: 20px; height: 20px;
+  border-radius: 5px;
+  border: 2px solid var(--red);
+  background: #222;
+  display: inline-block;
+  margin-right: 4px;
+  transition: background .15s, box-shadow .15s;
+  position: relative;
+}
+.pretty-check input[type="checkbox"]:checked + .pretty-box {
+  background: var(--red);
+  box-shadow: 0 0 8px var(--red);
+}
+.pretty-check input[type="checkbox"]:checked + .pretty-box::after {
+  content:'✓';
+  color: var(--ivory);
+  position: absolute;
+  left: 4px; top: -2px;
+  font-size: 1.1em;
+}
+.pretty-label {
+  color: var(--red);
+  font-weight: bold;
+  font-size: 1.1em;
+}
 </style>
 </head>
 <body>
@@ -389,10 +425,11 @@ body::before {
       <strong style="color:var(--red)">HARD MODE</strong><br>
       Must sink solid before matching stripe
     </label>
-    <label class="toggle">
-      <input type="checkbox" id="hard-mode-chk">
-      <span class="slider">
-    </span>
+   <label class="pretty-check">
+  <input type="checkbox" id="hard-mode-chk">
+  <span class="pretty-box"></span>
+  <span class="pretty-label">Hard Mode</span>
+</label>
     </label>
   </div>
 
