@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Clash</title>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Syne+Mono&display=swap" rel="stylesheet">
+<style>
+:root {
+  --felt:       #0f2d1e;
+  --felt-mid:   #163825;
+  --rail:       #3d2008;
+  --rail-hi:    #6b3a12;
+  --ivory:      #f0ead8;
+  --dim:        rgba(240,234,216,.45);
+  --yellow:     #f5c518;
+  --yellow-dim: #a8891a;
+  --blue:       #2e6fd4;
+  --blue-dim:   #1a4490;
+  --red:        #c0392b;
+  --red-dim:    #7a1f15;
+  --black:      #1a1a1a;
+  --black-hi:   #444;
+  --shadow:     rgba(0,0,0,.6);
+  --stripe:     rgba(255,255,255,.025);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin:0; padding:0; }
+
+body {
+  min-height: 100dvh;
+  background: var(--felt);
+  background-image:
+    repeating-linear-gradient(0deg, var(--stripe) 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(90deg, var(--stripe) 0 1px, transparent 1px 20px);
+  font-family: 'Syne Mono', monospace;
+  color: var(--ivory);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 14px 48px;
+  user-select: none;
+}
+
+/* Rail frame */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  border: 20px solid var(--rail);
+  box-shadow: inset 0 0 0 3px var(--rail-hi), inset 0 0 50px rgba(0,0,0,.5);
+  pointer-events:none;
+  z-index:200;
+}
+
+/* ── HEADER ─────────────────────────────────── */
+.header {
+  text-align:center;
+  margin-bottom:18px;
+}
+.logo {
+  font-family:'Black Han Sans', sans-serif;
+  font-size: clamp(2.4rem, 9vw, 4rem);
+  letter-spacing:.06em;
+  line-height:1;
+  background: linear-gradient(135deg, var(--yellow) 0%, var(--red) 50%, var(--blue) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 2px 12px rgba(0,0,0,.5));
+}
+.logo-sub {
+  font-size:.62rem;
+  letter-spacing:.22em;
+  text-transform:uppercase;
+  color: var(--dim);
+  margin-top:4px;
+}
+
+/* ── PLAYER SETUP ───────────────────────────── */
+#setup-screen {
+  display:flex; flex-direction:column; align-items:center; gap:18px;
+  width:100%; max-width:440px;
+}
+.setup-title {
+  font-family:'Black Han Sans', sans-serif;
+  font-size:1.3rem; letter-spacing:.1em; color:var(--dim);
+}
+.player-count-row {
+  display:flex; gap:10px;
+}
+.cnt-btn {
+  font-family:'Black Han Sans', sans-serif;
+  font-size:1.4rem; width:52px; height:52px;
+  background:rgba(0,0,0,.35);
+  border:2px solid rgba(255,255,255,.12);
+  border-radius:8px; color:var(--ivory);
+  cursor:pointer; transition:all .15s;
+}
+.cnt-btn:hover { border-color:var(--yellow); color:var(--yellow); }
+.cnt-btn.sel   { background:var(--yellow); color:#111; border-color:var(--yellow); }
+
+.player-inputs { display:flex; flex-direction:column; gap:10px; width:100%; }
+.player-input-row {
+  display:flex; align-items:center; gap:10px;
+  background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.08);
+  border-radius:8px; padding:10px 14px;
+}
+.pip-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+.player-input-row input {
+  background:transparent; border:none; border-bottom:1px dashed rgba(255,255,255,.2);
+  color:var(--ivory); font:inherit; font-size:.82rem; flex:1; outline:none; padding:2px 4px;
+}
+.variation-row {
+  display:flex; align-items:center; gap:12px;
+  background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.07);
+  border-radius:8px; padding:12px 16px; width:100%;
+}
+.variation-row label { font-size:.72rem; letter-spacing:.08em; color:var(--dim); flex:1; }
+.toggle {
+  position:relative; width:40px; height:22px; flex-shrink:0;
+}
+.toggle input { opacity:0; width:0; height:0; }
+.slider {
+  position:absolute; inset:0;
+  background:rgba(255,255,255,.15); border-radius:22px; cursor:pointer; transition:.25s;
+}
+.slider::before {
+    --move-x: 0px;
+    transform: translateX(var(--move-x));
+  content:''; position:absolute;
+  width:16px; height:16px; left:3px; bottom:3px;
+  background:var(--ivory); border-radius:50%; transition:.25s;
+}
+.toggle input:checked + .slider { background:var(--red); }
+.toggle input:checked + .slider::before { transform:translateX(175px); }
+
+.btn-start {
+  font-family:'Black Han Sans', sans-serif; font-size:1.2rem; letter-spacing:.1em;
+  background:linear-gradient(135deg, var(--yellow), var(--red));
+  border:none; border-radius:10px; color:#111;
+  padding:13px 40px; cursor:pointer; transition:filter .15s, transform .1s;
+}
+.btn-start:hover { filter:brightness(1.1); }
+.btn-start:active { transform:scale(.95); }
+
+/* ── GAME SCREEN ────────────────────────────── */
+#game-screen { display:none; flex-direction:column; align-items:center; gap:16px; width:100%; max-width:700px; }
+
+/* Player cards in a wrapping grid */
+.players-grid {
+  display:flex; flex-wrap:wrap; gap:10px; width:100%; justify-content:center;
+}
+
+.pcard {
+  background:rgba(0,0,0,.28);
+  border:2px solid rgba(255,255,255,.08);
+  border-radius:12px; padding:14px 12px;
+  display:flex; flex-direction:column; align-items:center; gap:8px;
+  min-width:140px; flex:1; max-width:200px;
+  transition:border-color .2s, box-shadow .2s;
+  position:relative;
+}
+.pcard.active-turn {
+  border-color:var(--yellow);
+  box-shadow:0 0 18px rgba(245,197,24,.25);
+}
+.pcard.over21 { border-color:var(--red); }
+
+.pcard-name {
+  font-size:.62rem; letter-spacing:.18em; text-transform:uppercase; color:var(--dim);
+}
+.pcard-score {
+  font-family:'Black Han Sans', sans-serif;
+  font-size:clamp(2.8rem, 10vw, 3.8rem);
+  line-height:1; color:var(--ivory);
+  transition: transform .1s;
+}
+.pcard-score.bump { transform:scale(1.2); }
+.pcard-score.neg  { color:var(--red); }
+
+.pcard-goal { width:100%; }
+.goal-bar {
+  height:7px; background:rgba(0,0,0,.4); border-radius:99px;
+  overflow:hidden; border:1px solid rgba(255,255,255,.06);
+}
+.goal-fill {
+  height:100%; border-radius:99px; transition:width .3s ease;
+  background:linear-gradient(90deg, #1a4490, var(--blue));
+}
+.goal-label { font-size:.55rem; letter-spacing:.1em; color:var(--dim); text-align:right; margin-top:2px; }
+
+.turn-tag {
+  position:absolute; top:7px; right:7px;
+  font-size:.52rem; letter-spacing:.12em;
+  background:rgba(245,197,24,.2); color:var(--yellow);
+  border:1px solid rgba(245,197,24,.35); border-radius:4px;
+  padding:1px 5px;
+}
+
+/* ── BALL PANEL ─────────────────────────────── */
+.ball-panel {
+  width:100%;
+  background:rgba(0,0,0,.22);
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:14px;
+  padding:16px;
+  display:flex; flex-direction:column; gap:12px;
+}
+.bp-row {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+}
+.bp-label {
+  font-size:.58rem; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--dim); width:52px; flex-shrink:0;
+}
+.balls-row { display:flex; gap:8px; flex-wrap:wrap; }
+
+.ball {
+  width:44px; height:44px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-family:'Black Han Sans', sans-serif; font-size:.95rem;
+  cursor:pointer; transition:opacity .2s, transform .15s, box-shadow .15s;
+  box-shadow:
+    inset -4px -4px 8px rgba(0,0,0,.45),
+    inset 2px 2px 5px rgba(255,255,255,.3),
+    0 3px 10px rgba(0,0,0,.4);
+  position:relative; user-select:none;
+}
+
+/* solid = full color; stripe = white with color band */
+.ball.solid-yellow  { background:var(--yellow); color:#111; }
+.ball.solid-blue    { background:var(--blue);   color:#fff; }
+.ball.solid-red     { background:var(--red);    color:#fff; }
+
+.ball.stripe-yellow {
+  background: linear-gradient(180deg, white 0%, white 30%, var(--yellow) 30%, var(--yellow) 70%, white 70%);
+  color:#111;
+}
+.ball.stripe-blue {
+  background: linear-gradient(180deg, white 0%, white 30%, var(--blue) 30%, var(--blue) 70%, white 70%);
+  color:#222;
+}
+.ball.stripe-red {
+  background: linear-gradient(180deg, white 0%, white 30%, var(--red) 30%, var(--red) 70%, white 70%);
+  color:#222;
+}
+.ball.eight {
+  background:var(--black);
+  box-shadow:
+    inset -4px -4px 8px rgba(0,0,0,.7),
+    inset 2px 2px 5px rgba(255,255,255,.15),
+    0 3px 10px rgba(0,0,0,.6);
+  color:#fff;
+}
+
+.ball.potted  { opacity:.18; transform:scale(.78); cursor:default; }
+.ball.spotted { opacity:.55; outline:2px dashed rgba(255,255,255,.35); outline-offset:2px; }
+.ball .pts-badge {
+  position:absolute; bottom:-4px; right:-4px;
+  width:18px; height:18px; border-radius:50%;
+  background:#111; font-size:.55rem; font-family:'Syne Mono',monospace;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--ivory); border:1px solid rgba(255,255,255,.2);
+}
+
+/* ball number label */
+.ball-num { font-size:.85rem; font-family:'Black Han Sans',sans-serif; }
+
+/* ── SCRATCH PANEL ──────────────────────────── */
+.scratch-panel {
+  width:100%;
+  background:rgba(192,57,43,.1);
+  border:1px solid rgba(192,57,43,.25);
+  border-radius:12px; padding:12px 16px;
+  display:flex; flex-direction:column; gap:8px;
+}
+.sp-title { font-size:.6rem; letter-spacing:.2em; text-transform:uppercase; color:rgba(192,57,43,.8); }
+.sp-btns  { display:flex; gap:8px; flex-wrap:wrap; }
+
+.scratch-btn {
+  font-family:'Syne Mono', monospace; font-size:.7rem; letter-spacing:.06em;
+  background:rgba(192,57,43,.25); border:1px solid rgba(192,57,43,.4);
+  color:var(--ivory); border-radius:7px; padding:7px 12px;
+  cursor:pointer; transition:filter .15s, transform .1s;
+}
+.scratch-btn:hover { filter:brightness(1.3); }
+.scratch-btn:active { transform:scale(.93); }
+
+/* ── ACTION ROW ─────────────────────────────── */
+.action-row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+.act-btn {
+  font-family:'Black Han Sans', sans-serif; font-size:.95rem; letter-spacing:.08em;
+  border:none; border-radius:8px; padding:9px 20px; cursor:pointer;
+  transition:filter .15s, transform .1s;
+}
+.act-btn:active { transform:scale(.93); }
+.btn-rerack { background:var(--felt-mid); color:var(--ivory); border:1px solid rgba(255,255,255,.12); }
+.btn-rerack:hover { filter:brightness(1.4); }
+.btn-end    { background:rgba(192,57,43,.65); color:var(--ivory); }
+.btn-end:hover { filter:brightness(1.25); }
+.btn-next   { background:rgba(245,197,24,.2); color:var(--yellow); border:1px solid rgba(245,197,24,.3); }
+.btn-next:hover { filter:brightness(1.3); }
+
+/* ── LOG ────────────────────────────────────── */
+.log-box {
+  width:100%; max-height:120px; overflow-y:auto;
+  background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.06);
+  border-radius:10px; padding:10px 14px;
+  display:flex; flex-direction:column-reverse; gap:4px;
+}
+.log-entry {
+  font-size:.6rem; letter-spacing:.07em; color:rgba(240,234,216,.4);
+  border-bottom:1px solid rgba(255,255,255,.04); padding-bottom:4px;
+}
+.log-entry:last-child { border-bottom:none; }
+.log-entry.good { color:rgba(245,197,24,.65); }
+.log-entry.bad  { color:rgba(192,57,43,.75); }
+
+/* ── INFO STRIP ─────────────────────────────── */
+.info-strip {
+  width:100%; display:flex; justify-content:space-between; align-items:center;
+  font-size:.6rem; letter-spacing:.1em; color:var(--dim);
+  background:rgba(0,0,0,.18); border:1px solid rgba(255,255,255,.06);
+  border-radius:8px; padding:8px 14px;
+}
+.hard-badge {
+  background:rgba(192,57,43,.2); color:var(--red);
+  border:1px solid rgba(192,57,43,.3); border-radius:4px;
+  padding:2px 8px; font-size:.58rem; letter-spacing:.1em;
+}
+
+/* ── WIN OVERLAY ────────────────────────────── */
+#win-overlay {
+  display:none; position:fixed; inset:0;
+  background:rgba(0,0,0,.85); z-index:300;
+  flex-direction:column; align-items:center; justify-content:center; gap:16px;
+}
+#win-overlay.show { display:flex; }
+.win-name {
+  font-family:'Black Han Sans', sans-serif;
+  font-size:clamp(2.5rem, 10vw, 5rem); letter-spacing:.06em;
+  background:linear-gradient(135deg, var(--yellow), var(--red));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  animation:glow 1s ease-in-out infinite alternate;
+}
+.win-sub { font-size:.85rem; letter-spacing:.15em; color:var(--dim); text-transform:uppercase; }
+@keyframes glow {
+  from { filter:drop-shadow(0 0 8px rgba(245,197,24,.3)); }
+  to   { filter:drop-shadow(0 0 30px rgba(245,197,24,.8)); }
+}
+.btn-play-again {
+  font-family:'Black Han Sans', sans-serif; font-size:1.1rem; letter-spacing:.1em;
+  background:var(--felt-mid); color:var(--ivory);
+  border:1px solid rgba(255,255,255,.15); border-radius:9px;
+  padding:11px 30px; cursor:pointer; margin-top:10px;
+  transition:filter .15s;
+}
+.btn-play-again:hover { filter:brightness(1.35); }
+
+/* player color accents */
+.pc0 { --pcol: var(--yellow); }
+.pc1 { --pcol: #2e9d6e; }
+.pc2 { --pcol: var(--blue); }
+.pc3 { --pcol: #c060c0; }
+.pip { width:10px; height:10px; border-radius:50%; background:var(--pcol); flex-shrink:0; }
+.pcard .goal-fill { background:linear-gradient(90deg, rgba(0,0,0,.2), var(--pcol,var(--blue))); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">COLOR CLASH</div>
+  <div class="logo-sub">First to 21 · Pool Points Game</div>
+</div>
+
+<!-- SETUP -->
+<div id="setup-screen">
+  <div class="setup-title">HOW MANY PLAYERS?</div>
+  <div class="player-count-row">
+    <button class="cnt-btn sel" data-n="2" onclick="selectCount(2)">2</button>
+    <button class="cnt-btn"     data-n="3" onclick="selectCount(3)">3</button>
+    <button class="cnt-btn"     data-n="4" onclick="selectCount(4)">4</button>
+  </div>
+
+  <div class="player-inputs" id="player-inputs"></div>
+
+  <div class="variation-row">
+    <label>
+      <strong style="color:var(--red)">HARD MODE</strong><br>
+      Must sink solid before matching stripe
+    </label>
+    <label class="toggle">
+      <input type="checkbox" id="hard-mode-chk">
+      <span class="slider">
+    </span>
+    </label>
+  </div>
+
+  <button class="btn-start" onclick="startGame()">START GAME</button>
+</div>
+
+<!-- GAME -->
+<div id="game-screen">
+  <div class="info-strip">
+    <span>🎯 First to 21 pts · Over 21 = −6</span>
+    <span id="hard-badge"></span>
+    <span>Rack <span id="rack-disp">1</span></span>
+  </div>
+
+  <div class="players-grid" id="players-grid"></div>
+
+  <!-- Ball Panel -->
+  <div class="ball-panel">
+    <div class="bp-row">
+      <span class="bp-label">SOLIDS</span>
+      <div class="balls-row" id="solids-row"></div>
+    </div>
+    <div class="bp-row">
+      <span class="bp-label">STRIPES</span>
+      <div class="balls-row" id="stripes-row"></div>
+    </div>
+    <div class="bp-row">
+      <span class="bp-label">8-BALL</span>
+      <div class="balls-row" id="eight-row"></div>
+    </div>
+  </div>
+
+  <!-- Scratch Panel -->
+  <div class="scratch-panel">
+    <div class="sp-title">SCRATCH — current player</div>
+    <div class="sp-btns">
+      <button class="scratch-btn" onclick="scratch('pocket')">Pocket Scratch  −3</button>
+      <button class="scratch-btn" onclick="scratch('table')">Table Scratch  −1</button>
+      <button class="scratch-btn" onclick="scratch('off_table')">Cue Off Table  −2</button>
+    </div>
+  </div>
+
+  <div class="action-row">
+    <button class="act-btn btn-next"   onclick="nextTurn()">END TURN</button>
+    <button class="act-btn btn-rerack" onclick="reRack()">RE-RACK</button>
+    <button class="act-btn btn-end"    onclick="endGame()">NEW GAME</button>
+  </div>
+
+  <div class="log-box" id="log-box">
+    <div class="log-entry">Game started — first to 21!</div>
+  </div>
+</div>
+
+<!-- Win overlay -->
+<div id="win-overlay">
+  <div class="win-name" id="win-name">PLAYER 1 WINS!</div>
+  <button class="btn-play-again" onclick="endGame()">PLAY AGAIN</button>
+</div>
+
+<script>
+// ── BALL DEFINITIONS ──────────────────────────────────────────
+// id, number label, css class, points, isSolid (true) or stripe (false), colorKey
+const SOLID_DEFS = [
+  { id:'s1', num:1, cls:'solid-yellow', pts:1, solid:true,  colorKey:'yellow' },
+  { id:'s2', num:2, cls:'solid-blue',   pts:2, solid:true,  colorKey:'blue'   },
+  { id:'s3', num:3, cls:'solid-red',    pts:3, solid:true,  colorKey:'red'    },
+];
+const STRIPE_DEFS = [
+  { id:'t9',  num:9,  cls:'stripe-yellow', pts:1, solid:false, colorKey:'yellow' },
+  { id:'t10', num:10, cls:'stripe-blue',   pts:2, solid:false, colorKey:'blue'   },
+  { id:'t11', num:11, cls:'stripe-red',    pts:3, solid:false, colorKey:'red'    },
+];
+const EIGHT_DEF = { id:'e8', num:8, cls:'eight', pts:0, isEight:true };
+
+// ── STATE ─────────────────────────────────────────────────────
+let NUM_PLAYERS = 2;
+let playerNames = [];
+let hardMode    = false;
+
+let scores = [];
+let turn   = 0;
+let rack   = 1;
+let gameOver = false;
+
+// Per-ball state: 'table' | 'potted' | 'spotted'
+let ballState = {};
+// Last non-eight ball value sunk this turn (for 8-ball penalty calc)
+let lastPts   = 0;
+// Track which solids have been potted THIS rack (for hard mode)
+let solidPottedThisRack = {}; // colorKey -> bool
+
+const PLAYER_COLORS = ['pc0','pc1','pc2','pc3'];
+
+// ── SETUP ─────────────────────────────────────────────────────
+let selectedCount = 2;
+function selectCount(n) {
+  selectedCount = n;
+  document.querySelectorAll('.cnt-btn').forEach(b => {
+    b.classList.toggle('sel', parseInt(b.dataset.n) === n);
+  });
+  renderPlayerInputs();
+}
+function renderPlayerInputs() {
+  const box = document.getElementById('player-inputs');
+  box.innerHTML = '';
+  const cols = ['#f5c518','#2e9d6e','#2e6fd4','#c060c0'];
+  for (let i = 0; i < selectedCount; i++) {
+    const row = document.createElement('div');
+    row.className = 'player-input-row';
+    row.innerHTML = `
+      <div class="pip-dot" style="background:${cols[i]}"></div>
+      <input id="setup-name-${i}" placeholder="Player ${i+1}" maxlength="14" value="${playerNames[i]||''}">
+    `;
+    box.appendChild(row);
+  }
+}
+renderPlayerInputs();
+
+function startGame() {
+  NUM_PLAYERS = selectedCount;
+  playerNames = [];
+  for (let i = 0; i < NUM_PLAYERS; i++) {
+    const v = document.getElementById(`setup-name-${i}`).value.trim();
+    playerNames.push(v || `Player ${i+1}`);
+  }
+  hardMode = document.getElementById('hard-mode-chk').checked;
+  scores   = Array(NUM_PLAYERS).fill(0);
+  turn     = 0; rack = 1; gameOver = false; lastPts = 0;
+  resetBallStates();
+  solidPottedThisRack = {};
+
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display  = 'flex';
+  document.getElementById('hard-badge').innerHTML =
+    hardMode ? '<span class="hard-badge">HARD MODE</span>' : '';
+
+  buildPlayerCards();
+  buildBallPanel();
+  updateUI();
+  log(`${playerNames[turn]}'s turn — go!`);
+}
+
+// ── BALL STATE ────────────────────────────────────────────────
+function allBallDefs() {
+  return [...SOLID_DEFS, ...STRIPE_DEFS, EIGHT_DEF];
+}
+function resetBallStates() {
+  allBallDefs().forEach(b => { ballState[b.id] = 'table'; });
+}
+
+// ── BUILD UI ──────────────────────────────────────────────────
+function buildPlayerCards() {
+  const grid = document.getElementById('players-grid');
+  grid.innerHTML = '';
+  playerNames.forEach((name, i) => {
+    const card = document.createElement('div');
+    card.className = `pcard ${PLAYER_COLORS[i]}`;
+    card.id = `pcard-${i}`;
+    card.innerHTML = `
+      <div class="pcard-name">${name}</div>
+      <div class="pcard-score" id="pscore-${i}">0</div>
+      <div class="pcard-goal">
+        <div class="goal-bar"><div class="goal-fill" id="pbar-${i}" style="width:0%"></div></div>
+        <div class="goal-label" id="plabel-${i}">0 / 21</div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function buildBallPanel() {
+  renderBallRow('solids-row',  SOLID_DEFS);
+  renderBallRow('stripes-row', STRIPE_DEFS);
+  renderBallRow('eight-row',   [EIGHT_DEF]);
+}
+
+function renderBallRow(containerId, defs) {
+  const row = document.getElementById(containerId);
+  row.innerHTML = '';
+  defs.forEach(def => {
+    const el = document.createElement('div');
+    el.className = `ball ${def.cls}`;
+    el.id = `ball-${def.id}`;
+    el.title = `Ball ${def.num}`;
+    el.innerHTML = `<span class="ball-num">${def.num}</span>`;
+    if (!def.isEight) {
+      const badge = document.createElement('span');
+      badge.className = 'pts-badge';
+      badge.textContent = def.pts;
+      el.appendChild(badge);
+    }
+    el.onclick = () => sinkBall(def);
+    row.appendChild(el);
+  });
+}
+
+// ── SINK BALL ─────────────────────────────────────────────────
+function sinkBall(def) {
+  if (gameOver) return;
+  const st = ballState[def.id];
+  if (st === 'potted') return; // already gone
+
+  if (def.isEight) {
+    handleEight();
+    return;
+  }
+
+  // Hard mode: check solid-first rule for stripes
+  if (hardMode && !def.solid) {
+    const matchSolid = SOLID_DEFS.find(s => s.colorKey === def.colorKey);
+    if (matchSolid && !solidPottedThisRack[def.colorKey]) {
+      // Stripe before solid — spot the stripe, end turn
+      log(`⚠ HARD MODE: ${def.colorKey} stripe before solid — spotted & turn ends`, 'bad');
+      ballState[def.id] = 'spotted';
+      renderBallVisual(def.id);
+      nextTurn();
+      return;
+    }
+  }
+
+  // Award points
+  const pts = def.pts;
+  lastPts   = pts;
+  scores[turn] = handleOvershoot(scores[turn] + pts, turn);
+
+  if (def.solid) solidPottedThisRack[def.colorKey] = true;
+
+  ballState[def.id] = 'potted';
+  renderBallVisual(def.id);
+
+  log(`${playerNames[turn]} pockets ball ${def.num} (+${pts} pts) → ${scores[turn]}`, 'good');
+
+  // Check if both colors of this pair are now potted → spot them back
+  checkColorPairReset(def.colorKey);
+  // Check if ALL balls are potted/spotted → rerack
+  checkAllGone();
+
+  updateUI();
+  checkWin(turn);
+}
+
+function handleEight() {
+  // Points subtracted from OTHER players = lastPts
+  const penalty = lastPts;
+  const msg = penalty > 0
+    ? `8-ball! Other players lose ${penalty} pts (last ball was ${penalty}pts)`
+    : `8-ball pocketed (no last ball pts)`;
+  log(msg, 'bad');
+
+  for (let i = 0; i < NUM_PLAYERS; i++) {
+    if (i !== turn) {
+      scores[i] = Math.max(0, scores[i] - penalty);
+    }
+  }
+  // Spot the 8-ball back to center
+  ballState['e8'] = 'spotted';
+  renderBallVisual('e8');
+  lastPts = 0;
+  updateUI();
+}
+
+function handleOvershoot(newScore, p) {
+  if (newScore > 21) {
+    // Net penalty: score goes back to newScore - 6 - (overage), simplified:
+    // "Extra points cancel negative" — they say 20+3=17 means penalty is 6 and extra is 0... let me re-read:
+    // "Going over 21 = -6. Extra points cancel out the negative."
+    // "If at 20 and make 3pts: new score = 17 (because 15+2=17)"  <- they explain 20+3=23, over by 2, penalty=6, extra=2 cancels so net -4, 20-4=16... but example says 17
+    // Re-reading: "15 + 2 = 17" in parens — seems like it recalculates from 15 (21-6=15)?
+    // Best interpretation: overshoot -> set to 21-6=15, then add back whatever went over
+    const over = newScore - 21;
+    newScore = 15 + over; // 15 base + overflow carries over
+    log(`⚡ ${playerNames[p]} went over 21! Score resets to ${newScore}`, 'bad');
+  }
+  return Math.max(0, newScore);
+}
+
+function checkColorPairReset(colorKey) {
+  const solid  = SOLID_DEFS.find(s => s.colorKey === colorKey);
+  const stripe = STRIPE_DEFS.find(s => s.colorKey === colorKey);
+  if (!solid || !stripe) return;
+  if (ballState[solid.id] === 'potted' && ballState[stripe.id] === 'potted') {
+    // Both sunk — spot them back
+    ballState[solid.id]  = 'table';
+    ballState[stripe.id] = 'table';
+    // Also reset solid tracking for hard mode
+    delete solidPottedThisRack[colorKey];
+    renderBallVisual(solid.id);
+    renderBallVisual(stripe.id);
+    log(`↺ Both ${colorKey} balls sunk — spotted back!`);
+  }
+}
+
+function checkAllGone() {
+  const allOnTable = allBallDefs().every(b => ballState[b.id] !== 'table');
+  if (allOnTable) {
+    log('All balls cleared — re-racking!');
+    doReRack();
+  }
+}
+
+// ── SCRATCH ───────────────────────────────────────────────────
+const SCRATCH_PEN = { pocket: -3, table: -1, off_table: -2 };
+const SCRATCH_LBL = { pocket: 'Pocket scratch −3', table: 'Table scratch −1', off_table: 'Cue off table −2' };
+function scratch(type) {
+  if (gameOver) return;
+  const pen = SCRATCH_PEN[type];
+  scores[turn] = Math.max(0, scores[turn] + pen);
+  log(`⚠ ${SCRATCH_LBL[type]} — ${playerNames[turn]} → ${scores[turn]}`, 'bad');
+  lastPts = 0;
+  updateUI();
+  // Pocket scratch: auto end turn (cue ball in living room is handled physically)
+  if (type === 'pocket') nextTurn();
+}
+
+// ── TURN ──────────────────────────────────────────────────────
+function nextTurn() {
+  if (gameOver) return;
+  lastPts = 0;
+  turn = (turn + 1) % NUM_PLAYERS;
+  updateUI();
+  log(`${playerNames[turn]}'s turn`);
+}
+
+// ── RERACK ────────────────────────────────────────────────────
+function reRack() {
+  log(`Manual re-rack (rack ${rack})`);
+  doReRack();
+}
+function doReRack() {
+  rack++;
+  resetBallStates();
+  solidPottedThisRack = {};
+  document.getElementById('rack-disp').textContent = rack;
+  buildBallPanel();
+  updateUI();
+}
+
+// ── UI UPDATE ─────────────────────────────────────────────────
+function updateUI() {
+  for (let i = 0; i < NUM_PLAYERS; i++) {
+    const el = document.getElementById(`pscore-${i}`);
+    el.textContent = scores[i];
+    el.className = `pcard-score${scores[i] < 0 ? ' neg' : ''}`;
+
+    const pct = Math.min(100, Math.max(0, (scores[i] / 21) * 100)).toFixed(1);
+    document.getElementById(`pbar-${i}`).style.width = pct + '%';
+    document.getElementById(`plabel-${i}`).textContent = `${scores[i]} / 21`;
+
+    const card = document.getElementById(`pcard-${i}`);
+    card.classList.toggle('active-turn', i === turn);
+    // Inject turn tag
+    let tag = card.querySelector('.turn-tag');
+    if (i === turn) {
+      if (!tag) { tag = document.createElement('div'); tag.className='turn-tag'; tag.textContent='YOUR TURN'; card.appendChild(tag); }
+    } else { tag && tag.remove(); }
+  }
+}
+
+function renderBallVisual(ballId) {
+  const el = document.getElementById(`ball-${ballId}`);
+  if (!el) return;
+  const st = ballState[ballId];
+  el.classList.toggle('potted',  st === 'potted');
+  // el.classList.toggle('spotted', st === 'spotted');
+}
+
+// ── WIN ───────────────────────────────────────────────────────
+function checkWin(p) {
+  if (scores[p] >= 21) {
+    gameOver = true;
+    document.getElementById('win-name').textContent = `${playerNames[p]} WINS!`;
+    document.getElementById('win-overlay').classList.add('show');
+    log(`🏆 ${playerNames[p]} wins with ${scores[p]} points!`, 'good');
+  }
+}
+
+// ── LOG ───────────────────────────────────────────────────────
+function log(msg, cls = '') {
+  const box = document.getElementById('log-box');
+  const d = document.createElement('div');
+  d.className = `log-entry ${cls}`;
+  const t = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  d.textContent = `[${t}] ${msg}`;
+  box.prepend(d);
+}
+
+// ── END / RESTART ─────────────────────────────────────────────
+function endGame() {
+  document.getElementById('win-overlay').classList.remove('show');
+  document.getElementById('game-screen').style.display  = 'none';
+  document.getElementById('setup-screen').style.display = 'flex';
+  // re-render inputs preserving names
+  renderPlayerInputs();
+  playerNames.forEach((n,i) => {
+    const el = document.getElementById(`setup-name-${i}`);
+    if (el) el.value = n;
+  });
+}
+</script>
+</body>
+</html>
