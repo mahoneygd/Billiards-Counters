@@ -406,7 +406,7 @@ body::before {
 
 <div class="header">
   <div class="logo">COLOR CLASH</div>
-  <div class="logo-sub">First to 21 · Pool Points Game</div>
+  <div class="logo-sub">First to <span id="first-to-label">21</span> · Pool Points Game</div>
 </div>
 
 <!-- SETUP -->
@@ -425,11 +425,10 @@ body::before {
       <strong style="color:var(--red)">HARD MODE</strong><br>
       Must sink solid before matching stripe
     </label>
-   <label class="pretty-check">
-  <input type="checkbox" id="hard-mode-chk">
-  <span class="pretty-box"></span>
-  <span class="pretty-label">Hard Mode</span>
-</label>
+    <label class="pretty-check">
+      <input type="checkbox" id="hard-mode-chk">
+      <span class="pretty-box"></span>
+      <span class="pretty-label">Hard Mode</span>
     </label>
   </div>
 
@@ -439,14 +438,14 @@ body::before {
 <!-- GAME -->
 <div id="game-screen">
   <div class="info-strip">
-    <span>🎯 First to 21 pts · Over 21 = −6</span>
+    <span id="first-to-desc">First to 21 pts · Over 21 = −6</span>
     <span id="hard-badge"></span>
     <span>Rack <span id="rack-disp">1</span></span>
   </div>
 
   <div class="players-grid" id="players-grid"></div>
 
-  <!-- Ball Panel -->
+  <!-- Ball Panel etc (unchanged) -->
   <div class="ball-panel">
     <div class="bp-row">
       <span class="bp-label">SOLIDS</span>
@@ -462,7 +461,6 @@ body::before {
     </div>
   </div>
 
-  <!-- Scratch Panel -->
   <div class="scratch-panel">
     <div class="sp-title">SCRATCH — current player</div>
     <div class="sp-btns">
@@ -479,7 +477,7 @@ body::before {
   </div>
 
   <div class="log-box" id="log-box">
-    <div class="log-entry">Game started — first to 21!</div>
+    <div class="log-entry">Game started — first to <span id="log-target-goal">21</span>!</div>
   </div>
 </div>
 
@@ -491,7 +489,6 @@ body::before {
 
 <script>
 // ── BALL DEFINITIONS ──────────────────────────────────────────
-// id, number label, css class, points, isSolid (true) or stripe (false), colorKey
 const SOLID_DEFS = [
   { id:'s1', num:1, cls:'solid-yellow', pts:1, solid:true,  colorKey:'yellow' },
   { id:'s2', num:2, cls:'solid-blue',   pts:2, solid:true,  colorKey:'blue'   },
@@ -507,6 +504,7 @@ const EIGHT_DEF = { id:'e8', num:8, cls:'eight', pts:0, isEight:true };
 // ── STATE ─────────────────────────────────────────────────────
 let NUM_PLAYERS = 2;
 let playerNames = [];
+let playerGoals = []; // NEW: store target goal for each player
 let hardMode    = false;
 
 let scores = [];
@@ -514,12 +512,9 @@ let turn   = 0;
 let rack   = 1;
 let gameOver = false;
 
-// Per-ball state: 'table' | 'potted' | 'spotted'
 let ballState = {};
-// Last non-eight ball value sunk this turn (for 8-ball penalty calc)
 let lastPts   = 0;
-// Track which solids have been potted THIS rack (for hard mode)
-let solidPottedThisRack = {}; // colorKey -> bool
+let solidPottedThisRack = {};
 
 const PLAYER_COLORS = ['pc0','pc1','pc2','pc3'];
 
@@ -542,6 +537,8 @@ function renderPlayerInputs() {
     row.innerHTML = `
       <div class="pip-dot" style="background:${cols[i]}"></div>
       <input id="setup-name-${i}" placeholder="Player ${i+1}" maxlength="14" value="${playerNames[i]||''}">
+      <input id="setup-goal-${i}" type="number" min="1" max="99" value="${playerGoals[i]||21}" style="width:52px;text-align:center;" title="Set each player's winning point total">
+      <span style="color:var(--dim);font-size:.85em;">pts</span>
     `;
     box.appendChild(row);
   }
@@ -551,15 +548,29 @@ renderPlayerInputs();
 function startGame() {
   NUM_PLAYERS = selectedCount;
   playerNames = [];
+  playerGoals = [];
   for (let i = 0; i < NUM_PLAYERS; i++) {
     const v = document.getElementById(`setup-name-${i}`).value.trim();
     playerNames.push(v || `Player ${i+1}`);
+    let g = parseInt(document.getElementById(`setup-goal-${i}`).value, 10);
+    playerGoals.push((g && g > 0) ? g : 21);
   }
   hardMode = document.getElementById('hard-mode-chk').checked;
   scores   = Array(NUM_PLAYERS).fill(0);
   turn     = 0; rack = 1; gameOver = false; lastPts = 0;
   resetBallStates();
   solidPottedThisRack = {};
+
+  // Update the first-to label and log target for info strip/log header:
+  let maxGoal = Math.max(...playerGoals);
+  let sameGoal = playerGoals.every(g => g === playerGoals[0]);
+  document.getElementById('first-to-label').textContent = sameGoal ? playerGoals[0] : 'Custom';
+  document.getElementById('first-to-desc').textContent =
+    sameGoal
+      ? `First to ${playerGoals[0]} pts · Over ${playerGoals[0]} = −6`
+      : `Custom goals · Over your goal = −6`;
+
+  document.getElementById('log-box').innerHTML = `<div class="log-entry">Game started — first to <span id="log-target-goal">${sameGoal ? playerGoals[0] : 'custom'}</span>!</div>`;
 
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('game-screen').style.display  = 'flex';
@@ -585,15 +596,16 @@ function buildPlayerCards() {
   const grid = document.getElementById('players-grid');
   grid.innerHTML = '';
   playerNames.forEach((name, i) => {
+    const goal = playerGoals[i] || 21;
     const card = document.createElement('div');
     card.className = `pcard ${PLAYER_COLORS[i]}`;
     card.id = `pcard-${i}`;
     card.innerHTML = `
-      <div class="pcard-name">${name}</div>
+      <div class="pcard-name">${name} <span style="font-size:.8em;color:var(--dim);">(${goal} pts)</span></div>
       <div class="pcard-score" id="pscore-${i}">0</div>
       <div class="pcard-goal">
         <div class="goal-bar"><div class="goal-fill" id="pbar-${i}" style="width:0%"></div></div>
-        <div class="goal-label" id="plabel-${i}">0 / 21</div>
+        <div class="goal-label" id="plabel-${i}">0 / ${goal}</div>
       </div>
     `;
     grid.appendChild(card);
@@ -630,7 +642,7 @@ function renderBallRow(containerId, defs) {
 function sinkBall(def) {
   if (gameOver) return;
   const st = ballState[def.id];
-  if (st === 'potted') return; // already gone
+  if (st === 'potted') return;
 
   if (def.isEight) {
     handleEight();
@@ -641,7 +653,6 @@ function sinkBall(def) {
   if (hardMode && !def.solid) {
     const matchSolid = SOLID_DEFS.find(s => s.colorKey === def.colorKey);
     if (matchSolid && !solidPottedThisRack[def.colorKey]) {
-      // Stripe before solid — spot the stripe, end turn
       log(`⚠ HARD MODE: ${def.colorKey} stripe before solid — spotted & turn ends`, 'bad');
       ballState[def.id] = 'spotted';
       renderBallVisual(def.id);
@@ -662,9 +673,7 @@ function sinkBall(def) {
 
   log(`${playerNames[turn]} pockets ball ${def.num} (+${pts} pts) → ${scores[turn]}`, 'good');
 
-  // Check if both colors of this pair are now potted → spot them back
   checkColorPairReset(def.colorKey);
-  // Check if ALL balls are potted/spotted → rerack
   checkAllGone();
 
   updateUI();
@@ -672,7 +681,6 @@ function sinkBall(def) {
 }
 
 function handleEight() {
-  // Points subtracted from OTHER players = lastPts
   const penalty = lastPts;
   const msg = penalty > 0
     ? `8-ball! Other players lose ${penalty} pts (last ball was ${penalty}pts)`
@@ -684,7 +692,6 @@ function handleEight() {
       scores[i] = Math.max(0, scores[i] - penalty);
     }
   }
-  // Spot the 8-ball back to center
   ballState['e8'] = 'spotted';
   renderBallVisual('e8');
   lastPts = 0;
@@ -692,16 +699,11 @@ function handleEight() {
 }
 
 function handleOvershoot(newScore, p) {
-  if (newScore > 21) {
-    // Net penalty: score goes back to newScore - 6 - (overage), simplified:
-    // "Extra points cancel negative" — they say 20+3=17 means penalty is 6 and extra is 0... let me re-read:
-    // "Going over 21 = -6. Extra points cancel out the negative."
-    // "If at 20 and make 3pts: new score = 17 (because 15+2=17)"  <- they explain 20+3=23, over by 2, penalty=6, extra=2 cancels so net -4, 20-4=16... but example says 17
-    // Re-reading: "15 + 2 = 17" in parens — seems like it recalculates from 15 (21-6=15)?
-    // Best interpretation: overshoot -> set to 21-6=15, then add back whatever went over
-    const over = newScore - 21;
-    newScore = 15 + over; // 15 base + overflow carries over
-    log(`⚡ ${playerNames[p]} went over 21! Score resets to ${newScore}`, 'bad');
+  const goal = playerGoals[p] || 21;
+  if (newScore > goal) {
+    const over = newScore - goal;
+    newScore = (goal - 6) + over; // 21-6=15 + overage
+    log(`⚡ ${playerNames[p]} went over ${goal}! Score resets to ${newScore}`, 'bad');
   }
   return Math.max(0, newScore);
 }
@@ -711,10 +713,8 @@ function checkColorPairReset(colorKey) {
   const stripe = STRIPE_DEFS.find(s => s.colorKey === colorKey);
   if (!solid || !stripe) return;
   if (ballState[solid.id] === 'potted' && ballState[stripe.id] === 'potted') {
-    // Both sunk — spot them back
     ballState[solid.id]  = 'table';
     ballState[stripe.id] = 'table';
-    // Also reset solid tracking for hard mode
     delete solidPottedThisRack[colorKey];
     renderBallVisual(solid.id);
     renderBallVisual(stripe.id);
@@ -740,7 +740,6 @@ function scratch(type) {
   log(`⚠ ${SCRATCH_LBL[type]} — ${playerNames[turn]} → ${scores[turn]}`, 'bad');
   lastPts = 0;
   updateUI();
-  // Pocket scratch: auto end turn (cue ball in living room is handled physically)
   if (type === 'pocket') nextTurn();
 }
 
@@ -774,13 +773,13 @@ function updateUI() {
     el.textContent = scores[i];
     el.className = `pcard-score${scores[i] < 0 ? ' neg' : ''}`;
 
-    const pct = Math.min(100, Math.max(0, (scores[i] / 21) * 100)).toFixed(1);
+    const goal = playerGoals[i] || 21;
+    const pct = Math.min(100, Math.max(0, (scores[i] / goal) * 100)).toFixed(1);
     document.getElementById(`pbar-${i}`).style.width = pct + '%';
-    document.getElementById(`plabel-${i}`).textContent = `${scores[i]} / 21`;
+    document.getElementById(`plabel-${i}`).textContent = `${scores[i]} / ${goal}`;
 
     const card = document.getElementById(`pcard-${i}`);
     card.classList.toggle('active-turn', i === turn);
-    // Inject turn tag
     let tag = card.querySelector('.turn-tag');
     if (i === turn) {
       if (!tag) { tag = document.createElement('div'); tag.className='turn-tag'; tag.textContent='YOUR TURN'; card.appendChild(tag); }
@@ -793,12 +792,12 @@ function renderBallVisual(ballId) {
   if (!el) return;
   const st = ballState[ballId];
   el.classList.toggle('potted',  st === 'potted');
-  // el.classList.toggle('spotted', st === 'spotted');
 }
 
 // ── WIN ───────────────────────────────────────────────────────
 function checkWin(p) {
-  if (scores[p] >= 21) {
+  const goal = playerGoals[p] || 21;
+  if (scores[p] >= goal) {
     gameOver = true;
     document.getElementById('win-name').textContent = `${playerNames[p]} WINS!`;
     document.getElementById('win-overlay').classList.add('show');
@@ -821,11 +820,12 @@ function endGame() {
   document.getElementById('win-overlay').classList.remove('show');
   document.getElementById('game-screen').style.display  = 'none';
   document.getElementById('setup-screen').style.display = 'flex';
-  // re-render inputs preserving names
   renderPlayerInputs();
   playerNames.forEach((n,i) => {
     const el = document.getElementById(`setup-name-${i}`);
     if (el) el.value = n;
+    const elg = document.getElementById(`setup-goal-${i}`);
+    if (elg) elg.value = playerGoals[i] || 21;
   });
 }
 </script>
