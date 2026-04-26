@@ -1,0 +1,215 @@
+:root {
+  --felt:      #0f2d1e;
+  --felt-mid:  #163825;
+  --rail:      #3d2008;
+  --rail-hi:   #6b3a12;
+  --ivory:     #f0ead8;
+  --dim:       rgba(240,234,216,.45);
+  --yellow:    #f5c518;
+  --blue:      #2e6fd4;
+  --red:       #c0392b;
+  --stripe:    rgba(255,255,255,.025);
+  --shadow:    rgba(0,0,0,.6);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100dvh;
+  background: var(--felt);
+  background-image:
+    repeating-linear-gradient(0deg,   var(--stripe) 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(90deg,  var(--stripe) 0 1px, transparent 1px 20px);
+  font-family: 'Syne Mono', monospace;
+  color: var(--ivory);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 40px 20px;
+  user-select: none;
+}
+
+/* Rail frame */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  border: 20px solid var(--rail);
+  box-shadow: inset 0 0 0 3px var(--rail-hi), inset 0 0 50px rgba(0,0,0,.5);
+  pointer-events: none;
+  z-index: 100;
+}
+
+/* ── HEADER ─────────────────────────────────── */
+.header {
+  text-align: center;
+  margin-bottom: 48px;
+}
+
+.eyebrow {
+  font-family: 'Syne Mono', monospace;
+  font-size: .6rem;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 12px;
+}
+
+.title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(2.8rem, 10vw, 5rem);
+  letter-spacing: .1em;
+  color: var(--ivory);
+  text-shadow: 0 3px 18px var(--shadow);
+  line-height: 1;
+}
+
+.subtitle {
+  font-size: .65rem;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-top: 8px;
+}
+
+/* ── CARDS ──────────────────────────────────── */
+.cards {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  max-width: 600px;
+}
+
+.game-card {
+  flex: 1;
+  min-width: 220px;
+  max-width: 280px;
+  background: rgba(0,0,0,.3);
+  border: 2px solid rgba(255,255,255,.09);
+  border-radius: 16px;
+  padding: 28px 22px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--ivory);
+  transition: border-color .2s, box-shadow .2s, transform .15s;
+  position: relative;
+  overflow: hidden;
+}
+
+.game-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity .25s;
+  border-radius: 14px;
+}
+
+/* Straight Pool glow — ivory/chalk */
+.card-sp::before  { background: radial-gradient(ellipse at 50% 0%, rgba(91,155,213,.18) 0%, transparent 70%); }
+.card-sp:hover    { border-color: #5b9bd5; box-shadow: 0 0 28px rgba(91,155,213,.22); transform: translateY(-4px); }
+.card-sp:hover::before { opacity: 1; }
+
+/* Color Clash glow — yellow/red */
+.card-cc::before  { background: radial-gradient(ellipse at 50% 0%, rgba(245,197,24,.18) 0%, transparent 70%); }
+.card-cc:hover    { border-color: var(--yellow); box-shadow: 0 0 28px rgba(245,197,24,.22); transform: translateY(-4px); }
+.card-cc:hover::before { opacity: 1; }
+
+.card-icon {
+  font-size: 2.8rem;
+  line-height: 1;
+  filter: drop-shadow(0 2px 8px var(--shadow));
+}
+
+.card-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(1.6rem, 5vw, 2.2rem);
+  letter-spacing: .1em;
+  text-align: center;
+  line-height: 1.05;
+}
+
+/* Color Clash gradient name */
+.card-cc .card-name {
+  background: linear-gradient(135deg, var(--yellow) 0%, var(--red) 50%, var(--blue) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.card-desc {
+  font-size: .62rem;
+  letter-spacing: .1em;
+  color: var(--dim);
+  text-align: center;
+  line-height: 1.7;
+}
+
+.card-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.tag {
+  font-size: .55rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.1);
+  color: var(--dim);
+}
+
+.card-sp .tag.hl { background: rgba(91,155,213,.2); border-color: rgba(91,155,213,.35); color: #5b9bd5; }
+.card-cc .tag.hl { background: rgba(245,197,24,.15); border-color: rgba(245,197,24,.3); color: var(--yellow); }
+
+.card-btn {
+  margin-top: 4px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1rem;
+  letter-spacing: .12em;
+  padding: 9px 28px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  transition: filter .15s;
+  pointer-events: none; /* card itself is the link */
+}
+.card-sp .card-btn { background: rgba(91,155,213,.25); color: #5b9bd5; border: 1px solid rgba(91,155,213,.35); }
+.card-cc .card-btn { background: rgba(245,197,24,.2);  color: var(--yellow); border: 1px solid rgba(245,197,24,.3); }
+
+.game-card:hover .card-btn { filter: brightness(1.3); }
+.game-card:active { transform: scale(.97) translateY(0); }
+
+/* ── FOOTER ─────────────────────────────────── */
+.footer {
+  margin-top: 44px;
+  font-size: .55rem;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: rgba(240,234,216,.2);
+  text-align: center;
+}
+
+/* ── BALLS DECO ─────────────────────────────── */
+.deco-balls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 32px;
+  opacity: .6;
+}
+.deco-ball {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  box-shadow: inset -2px -2px 4px rgba(0,0,0,.5), inset 1px 1px 3px rgba(255,255,255,.3);
+}
